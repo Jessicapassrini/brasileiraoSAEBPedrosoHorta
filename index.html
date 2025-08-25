@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sistema BRASILEIRÃO SAEB - EE Ministro Oscar Pedroso Horta</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    .card-hover { transition: all 0.3s ease; }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+    .logo-animation { animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.05)} }
+    .sala-card { background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%); border: 1px solid #e2e8f0; }
+    .progress-bar { transition: width 0.5s ease; }
+    .save-indicator { opacity: 0; transition: opacity 0.3s ease; }
+    .save-indicator.show { opacity: 1; }
+    .ranking-badge { background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%); }
+    .input-field { transition: all 0.2s ease; }
+    .input-field:focus { transform: scale(1.02); }
+
+    /* Remove setinhas dos inputs number */
+    input[type=number]::-webkit-outer-spin-button,
+    input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+  <!-- Safelist Tailwind p/ classes dinâmicas -->
+  <div class="hidden">
+    bg-green-500 bg-blue-500 bg-indigo-500 bg-purple-500 bg-red-500 bg-orange-500 bg-pink-500
+    from-green-400 to-green-600 from-blue-400 to-blue-600 from-indigo-400 to-indigo-600
+    from-purple-400 to-purple-600 from-red-400 to-red-600 from-orange-400 to-orange-600
+    from-pink-400 to-pink-600 text-green-600 text-blue-600 text-indigo-600 text-purple-600 text-red-600 text-orange-600 text-pink-600
+  </div>
+
+  <!-- Header -->
+  <header class="gradient-bg text-white py-6 px-4">
+    <div class="max-w-7xl mx-auto">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center">
+          <div class="logo-animation bg-white rounded-full p-3 shadow-lg mr-4">
+            <svg width="50" height="50" viewBox="0 0 100 100" class="text-indigo-600">
+              <rect x="20" y="30" width="60" height="45" rx="3" fill="currentColor" opacity="0.8"/>
+              <rect x="25" y="35" width="50" height="35" rx="2" fill="white"/>
+              <line x1="35" y1="42" x2="65" y2="42" stroke="currentColor" stroke-width="1.5"/>
+              <line x1="35" y1="48" x2="65" y2="48" stroke="currentColor" stroke-width="1.5"/>
+              <line x1="35" y1="54" x2="55" y2="54" stroke="currentColor" stroke-width="1.5"/>
+              <polygon points="50,15 52,21 58,21 53,25 55,31 50,27 45,31 47,25 42,21 48,21" fill="#fbbf24"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-2xl md:text-3xl font-bold">EE Ministro Oscar Pedroso Horta</h1>
+            <p class="text-lg opacity-90">Sistema de Acompanhamento BRASILEIRÃO SAEB</p>
+          </div>
+        </div>
+
+        <div class="text-right">
+          <div class="bg-white bg-opacity-20 rounded-lg px-4 py-2 mb-2">
+            <span class="text-sm font-medium">Semana Atual:</span>
+            <div class="text-xl font-bold" id="current-week"></div>
+          </div>
+          <div class="save-indicator bg-green-500 text-white px-3 py-1 rounded-full text-sm" id="save-indicator">✓ Dados Salvos</div>
+          <div class="mt-2 text-sm opacity-90"><span id="sync-status">⏳ Aguardando sincronização...</span></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Controles -->
+  <div class="max-w-7xl mx-auto px-4 py-6">
+    <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <label class="font-semibold text-gray-700">Disputa:</label>
+          <select id="disputa-selector" class="border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500"></select>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <label class="font-semibold text-gray-700">Semana:</label>
+          <select id="week-selector" class="border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500"></select>
+        </div>
+
+        <div class="flex flex-wrap gap-3">
+          <button onclick="exportData()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg font-medium transition-colors">📊 Exportar Dados</button>
+          <button onclick="showRanking()" class="bg-purple-500 hover:bg-purple-600 text-white px-4 py-2 rounded-lg font-medium transition-colors">🏆 Ver Ranking (Geral)</button>
+          <button id="sync-btn" onclick="syncFromSheet()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition-colors">🔄 Sincronizar Planilha</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <main class="max-w-7xl mx-auto px-4 pb-8">
+    <section>
+      <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+        <span class="bg-indigo-500 text-white rounded-full w-10 h-10 flex items-center justify-center mr-3">🏫</span>
+        <span id="titulo-disputa-text">Disputa</span>
+      </h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6" id="salas-container"></div>
+    </section>
+  </main>
+
+  <!-- Modal Ranking -->
+  <div id="ranking-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+    <div class="bg-white rounded-xl shadow-2xl max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+      <div class="p-6 border-b border-gray-200">
+        <div class="flex justify-between items-center">
+          <h3 class="text-2xl font-bold text-gray-800">🏆 Ranking Geral</h3>
+          <button onclick="closeRanking()" class="text-gray-500 hover:text-gray-700 text-2xl">×</button>
+        </div>
+      </div>
+      <div class="p-6" id="ranking-content"></div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-gray-800 text-white py-6 mt-12">
+    <div class="max-w-7xl mx-auto px-4 text-center">
+      <p class="text-lg font-medium">💻 Desenvolvido com VSCode</p>
+      <p class="text-gray-400 mt-2">Sistema de Gestão SAEB - Atualização Semanal - 2024</p>
+    </div>
+  </footer>
+
+  <script>
+    // ====== CONFIG ======
+    const CSV_URL = "https://r.jina.ai/http://docs.google.com/spreadsheets/d/e/2PACX-1vQUz5JpCyRRjHgcTbrQcXozfo0wSmLM_xvDsYBplxFqI3DqEiigFOZLfx-V12QxVw/pub?gid=618452748&single=true&output=csv";
+    const AUTO_SYNC_INTERVAL_MS = 60 * 1000; // 60s
+
+    // ====== ESTADO ======
+    let currentWeek = 1;
+    const maxWeeks = 20;
+    let saebData = {}; // saebData[week][salaId] = { campos..., total?, lastUpdate }
+    let lastCsvHash = null;
+
+    // ====== DISPUTAS ======
+    const disputas = {
+      saresp: {
+        id: 'saresp', nome: 'FORÇA JOVEM',
+        salas: [
+          { ano: '6º Ano Filhos da Liberdade', id: '6ano', color: 'green' },
+          { ano: '7º Ano A Os 7X1', id: '7anoA', color: 'blue' },
+          { ano: '7º Ano B Tropa da Vitória', id: '7anoB', color: 'blue' },
+          { ano: '8º Ano A Passarinhos da Jéssica', id: '8anoA', color: 'indigo' },
+          { ano: '8º Ano B Filhos do Sunga', id: '8anoB', color: 'indigo' },
+        ],
+      },
+      espera: {
+        id: 'espera', nome: 'FUTUROS UNIVERSITÁRIOS',
+        salas: [
+          { ano: '1ª Série Rei das Notas', id: '1serie', color: 'red' },
+          { ano: '2ª Série Os Kinders', id: '2serie', color: 'orange' },
+        ],
+      },
+      saeb: {
+        id: 'saeb', nome: 'DISPUTA DE GIGANTES',
+        salas: [
+          { ano: '3ª Série Einsteirão', id: '3serie', color: 'pink' },
+          { ano: '9º Ano Brincosos', id: '9ano', color: 'purple' },
+        ],
+      },
+    };
+    let currentDisputa = 'saresp';
+
+    // Mapeamento Turma -> ID (fallback)
+    const TURMA_TO_ID = {
+      "6º ano":"6ano","6 ano":"6ano","6 ano ":"6ano",
+      "7º ano a":"7anoA","7 ano a":"7anoA","7ºa":"7anoA",
+      "7º ano b":"7anoB","7 ano b":"7anoB","7ºb":"7anoB",
+      "8º ano a":"8anoA","8 ano a":"8anoA","8ºa":"8anoA",
+      "8º ano b":"8anoB","8 ano b":"8anoB","8ºb":"8anoB",
+      "1ª série":"1serie","1a serie":"1serie","1 serie":"1serie",
+      "2ª série":"2serie","2a serie":"2serie","2 serie":"2serie",
+      "3ª série":"3serie","3a serie":"3serie","3 serie":"3serie",
+      "9º ano":"9ano","9 ano":"9ano"
+    };
+
+    // ====== HELPERS ======
+    function clampPercentForField(v) {
+      const n = parseFloat(String(v).replace(',', '.'));
+      if (Number.isNaN(n)) return 0;
+      return n; // aceita negativos e >100
+    }
+    function clamp100toVisualWidth(v) {
+      const n = parseFloat(v);
+      if (Number.isNaN(n)) return 0;
+      return Math.max(0, Math.min(100, n)); // só limita a barra (0–100)
+    }
+    function toPercent(v) {
+      if (v==null||v==='') return NaN;
+      let n = parseFloat(String(v).replace(',', '.'));
+      if (Number.isNaN(n)) return NaN;
+      if (n<=1 && n>=0) n *= 100;
+      return n;
+    }
+    function toNumber(v) {
+      if (v==null||v==='') return NaN;
+      let n = parseFloat(String(v).replace(',', '.'));
+      return Number.isNaN(n)?NaN:n;
+    }
+    function hashString(s){let h=0;for(let i=0;i<s.length;i++)h=(h<<5)-h+s.charCodeAt(i)|0;return h;}
+
+    // ====== INICIALIZAÇÃO ======
+    document.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      setupWeekSelector();
+      setupDisputaSelector();
+      updateCurrentWeek();
+      renderDisputaCards();
+      loadWeekData();
+      syncFromSheet();
+
+      setInterval(syncFromSheet, AUTO_SYNC_INTERVAL_MS);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) syncFromSheet(); });
+      window.addEventListener('online', () => { syncFromSheet(); });
+    });
+
+    // ====== SELECTORES ======
+    function setupWeekSelector() {
+      const selector = document.getElementById('week-selector');
+      selector.innerHTML = '';
+      for (let i = 1; i <= maxWeeks; i++) {
+        const option = document.createElement('option');
+        option.value = i;
+        option.textContent = `Semana ${i}`;
+        if (i === currentWeek) option.selected = true;
+        selector.appendChild(option);
+      }
+      selector.addEventListener('change', function () {
+        currentWeek = parseInt(this.value);
+        updateCurrentWeek();
+        loadWeekData();
+        syncFromSheet();
+      });
+    }
+
+    function setupDisputaSelector() {
+      const selector = document.getElementById('disputa-selector');
+      selector.innerHTML = '';
+      Object.values(disputas).forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d.id;
+        opt.textContent = d.nome;
+        selector.appendChild(opt);
+      });
+      selector.value = currentDisputa;
+
+      selector.addEventListener('change', function () {
+        currentDisputa = this.value;
+        document.getElementById('titulo-disputa-text').textContent = disputas[currentDisputa].nome;
+        renderDisputaCards();
+        loadWeekData();
+        syncFromSheet();
+      });
+
+      document.getElementById('titulo-disputa-text').textContent = disputas[currentDisputa].nome;
+    }
+
+    function updateCurrentWeek() {
+      document.getElementById('current-week').textContent = `Semana ${currentWeek}`;
+    }
+
+    // ====== CARDS ======
+    function renderDisputaCards() {
+      const container = document.getElementById('salas-container');
+      container.innerHTML = '';
+      disputas[currentDisputa].salas.forEach(sala => {
+        container.appendChild(createSalaCard(sala));
+      });
+      updateRanking();
+    }
+
+    function createSalaCard(sala) {
+      const color500 = `bg-${sala.color}-500`;
+      const color600Text = `text-${sala.color}-600`;
+      const colorGradFrom = `from-${sala.color}-400`;
+      const colorGradTo = `to-${sala.color}-600`;
+
+      let extraCampos = '';
+      if (currentDisputa === 'saresp') {
+        extraCampos = `
+          <div>
+            <label class="block text-sm font-semibold text-gray-600 mb-2">🎯 Bônus SARESP (%)</label>
+            <input type="number" class="input-field w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                   placeholder="Ex: 10"
+                   id="bonusSaresp-${sala.id}"
+                   onchange="updateData('${sala.id}', 'bonusSaresp', this.value)">
+            <div class="mt-2 bg-gray-200 rounded-full h-2">
+              <div class="progress-bar ${color500} h-2 rounded-full" id="bonusSaresp-bar-${sala.id}" style="width: 0%"></div>
+            </div>
+          </div>`;
+      } else if (currentDisputa === 'espera') {
+        extraCampos = `
+          <div>
+            <label class="block text-sm font-semibold text-gray-600 mb-2">🎯 Bônus Provão Paulista (%)</label>
+            <input type="number" class="input-field w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                   placeholder="Ex: 15"
+                   id="bonusProvao-${sala.id}"
+                   onchange="updateData('${sala.id}', 'bonusProvao', this.value)">
+            <div class="mt-2 bg-gray-200 rounded-full h-2">
+              <div class="progress-bar ${color500} h-2 rounded-full" id="bonusProvao-bar-${sala.id}" style="width: 0%"></div>
+            </div>
+          </div>`;
+      } else if (currentDisputa === 'saeb') {
+        extraCampos = `
+          <div>
+            <label class="block text-sm font-semibold text-gray-600 mb-2">📘 Tarefas O.E. Matemática (%)</label>
+            <input type="number" class="input-field w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                   placeholder="Ex: 80"
+                   id="tarefasMat-${sala.id}"
+                   onchange="updateData('${sala.id}', 'tarefasMat', this.value)">
+            <div class="mt-2 bg-gray-200 rounded-full h-2">
+              <div class="progress-bar ${color500} h-2 rounded-full" id="tarefasMat-bar-${sala.id}" style="width: 0%"></div>
+            </div>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-600 mb-2">📖 Tarefas O.E. Língua Portuguesa (%)</label>
+            <input type="number" class="input-field w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                   placeholder="Ex: 75"
+                   id="tarefasLP-${sala.id}"
+                   onchange="updateData('${sala.id}', 'tarefasLP', this.value)">
+            <div class="mt-2 bg-gray-200 rounded-full h-2">
+              <div class="progress-bar ${color500} h-2 rounded-full" id="tarefasLP-bar-${sala.id}" style="width: 0%"></div>
+            </div>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-600 mb-2">🎯 Bônus SAEB (%)</label>
+            <input type="number" class="input-field w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                   placeholder="Ex: 20"
+                   id="bonusSaeb-${sala.id}"
+                   onchange="updateData('${sala.id}', 'bonusSaeb', this.value)">
+            <div class="mt-2 bg-gray-200 rounded-full h-2">
+              <div class="progress-bar ${color500} h-2 rounded-full" id="bonusSaeb-bar-${sala.id}" style="width: 0%"></div>
+            </div>
+          </div>`;
+      }
+
+      const card = document.createElement('div');
+      card.className = 'sala-card card-hover rounded-xl p-6 shadow-lg';
+      card.id = `card-${sala.id}`;
+      card.innerHTML = `
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-xl font-bold text-gray-800">${sala.ano}</h3>
+          <div class="ranking-badge text-white px-3 py-1 rounded-full text-sm font-bold" id="rank-${sala.id}">#-</div>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-semibold text-gray-600 mb-2">👥 Frequência (%)</label>
+            <input type="number"
+                   class="input-field w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                   placeholder="Ex: 95"
+                   id="frequencia-${sala.id}"
+                   onchange="updateData('${sala.id}', 'frequencia', this.value)">
+            <div class="mt-2 bg-gray-200 rounded-full h-2">
+              <div class="progress-bar ${color500} h-2 rounded-full" id="frequencia-bar-${sala.id}" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold text-gray-600 mb-2">📝 Tarefas Entregues (%)</label>
+            <input type="number"
+                   class="input-field w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                   placeholder="Ex: 88"
+                   id="tarefas-${sala.id}"
+                   onchange="updateData('${sala.id}', 'tarefas', this.value)">
+            <div class="mt-2 bg-gray-200 rounded-full h-2">
+              <div class="progress-bar ${color500} h-2 rounded-full" id="tarefas-bar-${sala.id}" style="width: 0%"></div>
+            </div>
+          </div>
+
+          ${extraCampos}
+
+          <div class="pt-4 border-t border-gray-200">
+            <div class="flex justify-between items-center">
+              <span class="text-sm font-semibold text-gray-600">Pontuação Total (Freq + Tarefas ou Total da Planilha):</span>
+              <span class="text-2xl font-bold ${color600Text}" id="total-${sala.id}">0</span>
+            </div>
+            <div class="mt-2 bg-gray-200 rounded-full h-3">
+              <div class="progress-bar bg-gradient-to-r ${colorGradFrom} ${colorGradTo} h-3 rounded-full" id="total-bar-${sala.id}" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 text-xs text-gray-500 text-center">
+          Última atualização: <span id="update-${sala.id}">Nunca</span>
+        </div>
+      `;
+      return card;
+    }
+
+    // ====== DADOS / LÓGICA ======
+    function updateData(salaId, criterio, valor) {
+      if (!saebData[currentWeek]) saebData[currentWeek] = {};
+      if (!saebData[currentWeek][salaId]) saebData[currentWeek][salaId] = {};
+
+      let v = clampPercentForField(valor); // aceita negativo e >100
+      if (v >= 0 && v <= 1) v = v * 100;   // aceita 0–1 como porcentagem
+
+      saebData[currentWeek][salaId][criterio] = v;
+      saebData[currentWeek][salaId].lastUpdate = new Date().toLocaleString('pt-BR');
+
+      updateVisuals(salaId);
+      writeTotalToDOM(salaId);
+      saveData();
+      showSaveIndicator();
+      updateRanking();
+    }
+
+    function updateVisuals(salaId) {
+      const data = saebData[currentWeek]?.[salaId] || {};
+      const campos = [
+        { key: 'frequencia', barId: `frequencia-bar-${salaId}`, inputId: `frequencia-${salaId}` },
+        { key: 'tarefas',    barId: `tarefas-bar-${salaId}`,    inputId: `tarefas-${salaId}` },
+        { key: 'bonusSaresp', barId: `bonusSaresp-bar-${salaId}`, inputId: `bonusSaresp-${salaId}` },
+        { key: 'bonusProvao', barId: `bonusProvao-bar-${salaId}`, inputId: `bonusProvao-${salaId}` },
+        { key: 'tarefasMat',  barId: `tarefasMat-bar-${salaId}`,  inputId: `tarefasMat-${salaId}` },
+        { key: 'tarefasLP',   barId: `tarefasLP-bar-${salaId}`,   inputId: `tarefasLP-${salaId}` },
+        { key: 'bonusSaeb',   barId: `bonusSaeb-bar-${salaId}`,   inputId: `bonusSaeb-${salaId}` },
+      ];
+      campos.forEach(c => {
+        const val = clampPercentForField(data[c.key] ?? '');
+        const bar = document.getElementById(c.barId);
+        if (bar) bar.style.width = clamp100toVisualWidth(val) + '%';
+        const input = document.getElementById(c.inputId);
+        if (input != null && data[c.key] != null) input.value = val;
+      });
+
+      const updateSpan = document.getElementById(`update-${salaId}`);
+      if (updateSpan && data.lastUpdate) updateSpan.textContent = data.lastUpdate;
+    }
+
+    function getSalaTotal(salaId) {
+      const data = saebData[currentWeek]?.[salaId] || {};
+      let total = parseFloat(data.total);
+      if (!Number.isFinite(total)) {
+        const f = parseFloat(data.frequencia) || 0;
+        const t = parseFloat(data.tarefas) || 0;
+        total = f + t; // fallback 0–200 (ou mais/menos se frequência/tarefas tiverem negativos)
+      }
+      return total; // ⚠️ não corta: pode ser negativo
+    }
+
+    function writeTotalToDOM(salaId) {
+      const total = getSalaTotal(salaId);
+      const totalSpan = document.getElementById(`total-${salaId}`);
+      const totalBar  = document.getElementById(`total-bar-${salaId}`);
+      if (totalSpan) totalSpan.textContent = Math.round(total);
+
+      // largura visual limitada a 0–100%
+      const width = clamp100toVisualWidth((total / 200) * 100);
+      if (totalBar) totalBar.style.width = `${width}%`;
+      return total;
+    }
+
+    function loadWeekData() {
+      const visibleSalas = disputas[currentDisputa].salas;
+      visibleSalas.forEach(sala => {
+        updateVisuals(sala.id);
+        writeTotalToDOM(sala.id);
+      });
+      updateRanking();
+    }
+
+    function getTodasAsSalas() {
+      return [...disputas.saresp.salas, ...disputas.espera.salas, ...disputas.saeb.salas];
+    }
+
+    function updateRanking() {
+      const rankings = [];
+      const todasSalas = getTodasAsSalas();
+      todasSalas.forEach(sala => {
+        const total = writeTotalToDOM(sala.id);
+        rankings.push({ id: sala.id, nome: sala.ano, total });
+      });
+      rankings.sort((a,b)=> b.total - a.total);
+      rankings.forEach((item, idx) => {
+        const el = document.getElementById(`rank-${item.id}`);
+        if (el) el.textContent = `#${idx + 1}`;
+      });
+    }
+
+    function showRanking() {
+      const content = document.getElementById('ranking-content');
+      const rankings = [];
+      const weekData = saebData[currentWeek] || {};
+      const todasSalas = getTodasAsSalas();
+
+      todasSalas.forEach(sala => {
+        const data = weekData[sala.id] || {};
+        const total = getSalaTotal(sala.id);
+        rankings.push({
+          nome: sala.ano,
+          total,
+          frequencia: Math.round(data.frequencia || 0),
+          tarefas: Math.round(data.tarefas || 0),
+        });
+      });
+
+      rankings.sort((a,b)=> b.total - a.total);
+
+      let html = `
+        <div class="mb-4">
+          <h4 class="text-lg font-semibold text-gray-700">Ranking Geral da Semana ${currentWeek} (Dados da Planilha)</h4>
+        </div>
+        <div class="space-y-3">
+      `;
+      rankings.forEach((item, index) => {
+        const medalha = index===0?'🥇':index===1?'🥈':index===2?'🥉':`#${index+1}`;
+        html += `
+          <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+            <div class="flex items-center">
+              <span class="text-2xl mr-3">${medalha}</span>
+              <div>
+                <div class="font-semibold text-gray-800">${item.nome}</div>
+                <div class="text-sm text-gray-600">Freq: ${item.frequencia}% | Tarefas: ${item.tarefas}%</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-2xl font-bold text-indigo-600">${Math.round(item.total)}</div>
+              <div class="text-sm text-gray-500">pontos</div>
+            </div>
+          </div>
+        `;
+      });
+      html += '</div>';
+      content.innerHTML = html;
+
+      const modal = document.getElementById('ranking-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeRanking() {
+      const modal = document.getElementById('ranking-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // ====== DES-EMPACOTAR CONTEÚDO DO PROXY (r.jina.ai) ======
+    function unwrapJina(text) {
+      if (!text) return "";
+      let out = text;
+
+      const mkIndex = out.indexOf("Markdown Content:");
+      if (mkIndex !== -1) out = out.slice(mkIndex + "Markdown Content:".length).trim();
+
+      const firstFence = out.indexOf("```");
+      if (firstFence !== -1) {
+        out = out.slice(firstFence + 3);
+        const lastFence = out.lastIndexOf("```");
+        if (lastFence !== -1) out = out.slice(0, lastFence);
+        out = out.trim();
+      }
+
+      const lines = out.split(/\r?\n/);
+      while (lines.length && !/^(id|turma)\b/i.test(lines[0].trim())) lines.shift();
+      return lines.join("\n").trim();
+    }
+
+    // ====== SINCRONIZAÇÃO PLANILHA (CSV) ======
+    async function syncFromSheet() {
+      setSyncStatus('⏳ Sincronizando...');
+      try {
+        const res = await fetch(`${CSV_URL}&t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error('Falha ao baixar CSV');
+
+        const raw = await res.text();
+        const text = unwrapJina(raw);
+
+        const h = hashString(text);
+        if (lastCsvHash !== null && h === lastCsvHash) { setSyncStatus('ℹ️ Sem mudanças na planilha'); return; }
+        lastCsvHash = h;
+
+        const rows = csvToObjects(text);
+        applySheetRows(rows);
+        saveData();
+        renderDisputaCards();
+        loadWeekData();
+        updateRanking();
+        setSyncStatus('✅ Sincronizado: ' + new Date().toLocaleString('pt-BR'));
+      } catch (e) {
+        console.error(e);
+        setSyncStatus('❌ Erro na sincronização. Verifique o link do CSV.');
+      }
+    }
+
+    function setSyncStatus(msg) {
+      const el = document.getElementById('sync-status');
+      if (el) el.textContent = msg;
+    }
+
+    function applySheetRows(rows) {
+      // Espera colunas normalizadas: id, turma, semana, frequencia, tarefas,
+      // bonus_saresp, bonus_provao_paulista, tarefas_o_e_matematica, tarefas_o_e_lingua_portuguesa, bonus_saeb, total
+      rows.forEach(r => {
+        let salaId = (r.id || '').toString().trim();
+        if (!salaId) {
+          const turma = (r.turma || '').toString().trim().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'');
+          salaId = TURMA_TO_ID[turma] || '';
+        }
+        if (!salaId) return;
+
+        let wk = parseInt(r.semana);
+        if (Number.isNaN(wk) || wk < 1 || wk > maxWeeks) wk = currentWeek;
+
+        const freq = toPercent(r.frequencia);
+        const tarf = toPercent(r.tarefas);
+        const bonusSaresp = toPercent(r.bonus_saresp);
+        const bonusProvao = toPercent(r.bonus_provao_paulista);
+        const tarefasMat  = toPercent(r.tarefas_o_e_matematica);
+        const tarefasLP   = toPercent(r.tarefas_o_e_lingua_portuguesa);
+        const bonusSaeb   = toPercent(r.bonus_saeb);
+        const tot  = toNumber(r.total ?? r.total_pontos);
+
+        if (!saebData[wk]) saebData[wk] = {};
+        if (!saebData[wk][salaId]) saebData[wk][salaId] = {};
+
+        if (!Number.isNaN(freq)) saebData[wk][salaId].frequencia = clampPercentForField(freq);
+        if (!Number.isNaN(tarf)) saebData[wk][salaId].tarefas    = clampPercentForField(tarf);
+
+        if (!Number.isNaN(bonusSaresp)) saebData[wk][salaId].bonusSaresp = clampPercentForField(bonusSaresp);
+        if (!Number.isNaN(bonusProvao)) saebData[wk][salaId].bonusProvao = clampPercentForField(bonusProvao);
+        if (!Number.isNaN(tarefasMat))  saebData[wk][salaId].tarefasMat  = clampPercentForField(tarefasMat);
+        if (!Number.isNaN(tarefasLP))   saebData[wk][salaId].tarefasLP   = clampPercentForField(tarefasLP);
+        if (!Number.isNaN(bonusSaeb))   saebData[wk][salaId].bonusSaeb   = clampPercentForField(bonusSaeb);
+
+        if (Number.isFinite(tot)) saebData[wk][salaId].total = tot; // aceita negativo
+
+        saebData[wk][salaId].lastUpdate = 'Planilha: ' + new Date().toLocaleString('pt-BR');
+      });
+    }
+
+    // ====== CSV PARSER ======
+    function csvToObjects(csvText) {
+      const rows = parseCSV(csvText);
+      if (!rows.length) return [];
+      const headersRaw = rows[0].map(h => (h || '').toString().trim());
+      const headers = headersRaw.map(normalizeHeader);
+      const out = [];
+      for (let i = 1; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row || row.length === 0) continue;
+        const obj = {};
+        headers.forEach((h, idx) => obj[h] = row[idx]);
+        out.push(obj);
+      }
+      return out;
+    }
+
+    function parseCSV(str, delimiter = ',') {
+      const rows = [];
+      let cur = '', inQuotes = false, row = [];
+      for (let i = 0; i < str.length; i++) {
+        const char = str[i], next = str[i+1];
+        if (char === '"') {
+          if (inQuotes && next === '"') { cur += '"'; i++; }
+          else inQuotes = !inQuotes;
+        } else if (char === delimiter && !inQuotes) {
+          row.push(cur); cur = '';
+        } else if ((char === '\n' || char === '\r') && !inQuotes) {
+          if (cur !== '' || row.length) { row.push(cur); rows.push(row); row = []; cur = ''; }
+          if (char === '\r' && next === '\n') i++;
+        } else {
+          cur += char;
+        }
+      }
+      if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+      return rows;
+    }
+
+    function normalizeHeader(h) {
+      return (h || '')
+        .toString().trim().toLowerCase()
+        .normalize('NFD').replace(/\p{Diacritic}/gu,'')
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+    }
+
+    // ====== STORAGE ======
+    function exportData() {
+      const dataStr = JSON.stringify(saebData, null, 2);
+      const dataBlob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(dataBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `dados-saeb-${new Date().toISOString().split('T')[0]}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function saveData() { localStorage.setItem('saebDataV6', JSON.stringify(saebData)); }
+    function loadData() {
+      const savedV6 = localStorage.getItem('saebDataV6');
+      const savedV5 = localStorage.getItem('saebDataV5');
+      const savedV4 = localStorage.getItem('saebDataV4');
+      if (savedV6) saebData = JSON.parse(savedV6);
+      else if (savedV5) saebData = JSON.parse(savedV5);
+      else if (savedV4) saebData = JSON.parse(savedV4);
+    }
+
+    function showSaveIndicator() {
+      const indicator = document.getElementById('save-indicator');
+      indicator.classList.add('show');
+      setTimeout(() => indicator.classList.remove('show'), 2000);
+    }
+  </script>
+</body>
+</html>
